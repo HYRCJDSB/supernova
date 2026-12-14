@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SUPERNOVA 秀场</title>
-<meta name="description" content="SUPERNOVA · 毁灭之美 — 19 颗真实超新星的光变曲线化身外星人模特，在一条不可逆的梯台上走秀。">
-<meta property="og:title" content="SUPERNOVA · 毁灭之美">
-<meta property="og:description" content="一场只有超新星自己发光的走秀 · 数据来自 CfA 超新星档案">
+<title>SUPERNOVA · The Beauty of Destruction</title>
+<meta name="description" content="SUPERNOVA · The Beauty of Destruction — the light curves of 19 real supernovae become alien models walking a one-way runway. 19 颗真实超新星的光变曲线化身外星人模特的走秀。">
+<meta property="og:title" content="SUPERNOVA · The Beauty of Destruction">
+<meta property="og:description" content="A fashion show lit only by the supernovae themselves · data from the CfA Supernova Archive">
 <meta property="og:image" content="https://hyrcjdsb.github.io/supernova/cover.jpg">
 <style>
 /* VOICE: 深夜里的一场无声发布会，只有超新星自己在发光
@@ -43,18 +43,23 @@ html,body{margin:0;height:100%;background:#040406;color:var(--ink);font:15px/1.5
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 50% 50%,#fff6e8 0%,#ff5ad0aa 26%,#8a2bff55 52%,transparent 78%)}
 #cut{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 .hint{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);font-size:12px;color:var(--dim);pointer-events:none;transition:opacity .6s}
-@media(max-width:520px){.bar button{padding:0 12px}}
+.lang{position:fixed;right:max(3vw,16px);top:10px;display:flex;gap:2px;padding:3px;border-radius:18px;background:#0e0e12cc;border:1px solid #ffffff1c}
+.lang button{min-height:34px;min-width:48px;padding:0 12px;border-radius:15px;border:0;background:transparent;color:var(--dim);font:inherit;font-size:12px;cursor:pointer}
+.lang button[aria-pressed=true]{background:#ffffff14;color:var(--ink)}
+.lang button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:520px){.bar button{padding:0 12px}.brand .sub{display:none}}
 </style>
 <div id="stage"></div>
-<div class="brand">SUPERNOVA · 毁灭之美</div>
-<div class="load" id="load">正在搭建秀场…</div>
-<script>setTimeout(function(){var l=document.getElementById("load");if(l&&!window.__showStarted)l.textContent="秀场没能加载：请检查网络（需要访问 cdn.jsdelivr.net），或换一个支持 WebGL 的浏览器后刷新。";},20000);</script>
-<div id="cut"></div><div id="flash"></div><div class="hov" id="hov"></div><div class="tag" id="tag"><b id="tagName">—</b><div class="t" id="tagType">—</div><div class="s" id="tagState">—</div><canvas id="spark" width="464" height="128" aria-hidden="true"></canvas><div class="t" id="tagPeak">—</div><div class="h">白点是此刻的位置，灰点是真实观测 · 点击任意处继续</div></div>
-<div class="hint" id="hint">把鼠标放在角色上看名字，点击暂停走秀</div>
-<div class="bar" role="group" aria-label="镜头与光效">
-  <button type="button" id="bCam" aria-pressed="true" title="多机位轮播：侧面跟拍 / 斜上 45° / 正上方俯拍">Camera View</button>
-  <button type="button" id="bFree" aria-pressed="false" title="自由调整观看角度">Free View</button>
-  <button type="button" id="bLight" aria-pressed="false" title="切换整体光效">Light · 微光</button>
+<div class="brand">SUPERNOVA<span class="sub" id="brandSub"> · The Beauty of Destruction</span></div>
+<div class="lang" role="group" aria-label="Language / 语言"><button type="button" id="lEN" lang="en" aria-pressed="true">EN</button><button type="button" id="lZH" lang="zh" aria-pressed="false">中文</button></div>
+<div class="load" id="load">Building the show…</div>
+<script>var __zh=false;try{__zh=localStorage.getItem("sn-lang")==="zh"}catch(e){}if(__zh){document.getElementById("load").textContent="正在搭建秀场…";}setTimeout(function(){var l=document.getElementById("load");if(l&&!window.__showStarted)l.textContent=__zh?"秀场没能加载：请检查网络（需要访问 cdn.jsdelivr.net），或换一个支持 WebGL 的浏览器后刷新。":"The show could not load. Check your connection (it needs cdn.jsdelivr.net) or try a browser with WebGL, then refresh.";},20000);</script>
+<div id="cut"></div><div id="flash"></div><div class="hov" id="hov"></div><div class="tag" id="tag"><b id="tagName">—</b><div class="t" id="tagType">—</div><div class="s" id="tagState">—</div><canvas id="spark" width="464" height="128" aria-hidden="true"></canvas><div class="t" id="tagPeak">—</div><div class="h" id="tagHint">White dot: this moment · grey dots: real observations · click anywhere to continue</div></div>
+<div class="hint" id="hint">Hover over a model to see its name; click to pause the show</div>
+<div class="bar" role="group" aria-label="Camera and lighting" id="bar">
+  <button type="button" id="bCam" aria-pressed="true" title="Rotating cameras: side tracking / 45° high / top-down">Camera View</button>
+  <button type="button" id="bFree" aria-pressed="false" title="Choose your own viewing angle">Free View</button>
+  <button type="button" id="bLight" aria-pressed="false" title="Toggle the overall lighting">Light · Dim</button>
 </div>
 
 <script>window.SN_DATA={"2006gz":{"label":"SN 2006gz","type":"特殊 Ia","peak":"2006-10-13","tempo":"慢慢熄灭","hue":48,"lum":1.2,"v30":1.12,"V":[[-14.11,17.447],[-12.05,16.923],[-10.11,16.552],[-9.11,16.42],[-5.11,16.102],[-2.12,16.011],[-0.13,15.971],[3.89,15.986],[9.86,16.113],[12.88,16.212],[20.86,16.573],[21.86,16.621],[23.86,16.753],[24.88,16.813],[30.92,17.145],[32.87,17.236],[33.88,17.236],[34.88,17.304],[40.87,17.583],[41.86,17.596],[44.86,17.768],[48.86,17.96],[49.85,18.045]],"B":[[-14.11,17.583],[-12.05,17.011],[-9.1,16.501],[-2.11,16.059],[-0.13,16.064],[3.89,16.127],[9.87,16.46],[12.89,16.715],[24.88,17.693],[30.92,18.312],[32.88,18.521],[33.89,18.575],[34.89,18.573],[40.87,18.825],[44.87,19.003],[49.85,19.157]],"note":"可能由两颗白矮星合并而成，Ia 型里熄灭最慢的之一"},"1999by":{"label":"SN 1999by","type":"偏暗 Ia · 91bg 型","peak":"1999-05-10","tempo":"快速熄灭","hue":10.0,"lum":0.72,"v30":2.07,"V":[[-4.1,13.64],[-3.1,13.49],[-2.1,13.37],[-1.1,13.27],[-0.1,13.21],[0.9,13.17],[2,13.14],[2.9,13.14],[3.9,13.17],[4.9,13.23],[5.9,13.31],[6.9,13.42],[7.9,13.52],[9.9,13.76],[26.9,15.08],[29.9,15.21],[31.9,15.29],[33.9,15.37],[39.9,15.59],[41.9,15.65]],"B":[[-4.1,13.95],[-3.1,13.81],[-2.1,13.74],[-1.1,13.67],[-0.1,13.66],[0.9,13.68],[2,13.72],[2.9,13.8],[3.9,13.92],[4.9,14.07],[5.9,14.24],[6.9,14.43],[7.9,14.61],[9.9,14.97],[26.9,16.21],[29.9,16.33],[31.9,16.4],[33.9,16.45],[39.9,16.6],[41.9,16.66]],"note":"偏暗的 91bg 型，变红最快、熄灭最快"},"1998bu":{"label":"SN 1998bu","type":"普通 Ia","peak":"1998-05-19","tempo":"普通节奏","hue":250.7,"lum":1.0,"v30":1.49,"V":[[-8.4,12.45],[-5.5,12.15],[-4.5,12.09],[-3.4,11.98],[-1.5,11.91],[-0.5,11.87],[0.6,11.87],[2.6,11.86],[3.5,11.89],[4.5,11.94],[6.6,12.01],[7.5,12.03],[8.5,12.09],[9.6,12.12],[10.6,12.23],[11.6,12.31],[12.6,12.38],[13.5,12.42],[14.6,12.49],[15.6,12.59],[16.5,12.63],[17.6,12.64],[18.6,12.69],[19.6,12.77],[20.5,12.8],[21.6,12.87],[25.6,13.09],[26.6,13.14],[27.5,13.16],[28.6,13.25],[29.5,13.32],[30.6,13.38],[31.6,13.48],[32.5,13.53],[33.6,13.56],[34.6,13.63],[35.6,13.67],[36.5,13.72],[37.6,13.79],[38.5,13.82],[39.5,13.84],[40.5,13.88],[41.5,13.92],[42.5,13.96],[43.5,13.97]],"B":[[-5.5,12.47],[-4.5,12.41],[-3.4,12.29],[-1.5,12.25],[-0.5,12.25],[0.6,12.29],[2.5,12.27],[3.5,12.34],[4.5,12.35],[6.6,12.5],[7.5,12.57],[8.5,12.69],[9.6,12.7],[10.6,12.85],[11.6,12.96],[12.6,13.04],[13.5,13.1],[14.6,13.24],[15.6,13.4],[16.5,13.49],[17.6,13.59],[18.6,13.72],[19.6,13.87],[20.5,13.98],[21.6,14.11],[25.6,14.51],[26.6,14.6],[27.5,14.68],[28.6,14.74],[29.6,14.82],[30.6,14.89],[31.6,14.95],[32.5,15],[33.6,15.07],[34.6,15.09],[35.6,15.12],[36.5,15.18],[37.6,15.21],[38.5,15.22],[39.5,15.24],[40.5,15.26],[41.5,15.29],[42.5,15.31]],"note":"标准的 Ia 型超新星，作为基准造型"},"1999aa":{"label":"SN 1999aa","type":"偏亮 Ia · 91T 型","peak":"1999-02-23","tempo":"普通节奏","hue":309.0,"lum":1.15,"v30":1.21,"V":[[-9.9,15.63],[-8.9,15.47],[-8,15.35],[-6,15.15],[-5,15.08],[-2.1,14.99],[-0.1,14.91],[0.9,14.91],[1.9,14.9],[14,15.37],[15.9,15.45],[18,15.55],[19.9,15.69],[28.9,16.05],[46.9,16.98],[48.9,17.03],[51.9,17.12],[52.9,17.12],[58.9,17.19],[73.9,17.65],[79.9,17.83]],"B":[[-9.9,15.6],[-8.9,15.42],[-8,15.28],[-6,15.09],[-5,14.96],[-2.1,14.93],[-0.1,14.88],[0.9,14.89],[1.9,14.9],[14,15.63],[15.9,15.81],[18,16.06],[19.9,16.3],[26,16.91],[28.9,17.13],[42.9,18.02],[46.9,17.97],[48.9,17.98],[51.9,18.03],[52.9,18.01],[58.9,18.22],[73.9,18.31],[79.9,18.4]]},"1997ef":{"label":"SN 1997ef","type":"极超新星 · Ic 型","peak":"1997-12-12","tempo":"慢慢熄灭","hue":178,"lum":1.25,"v30":0.99,"V":[[-13.9,16.77],[-12.9,16.69],[-11.8,16.59],[-11,16.57],[-9.8,16.63],[-8.8,16.57],[0,16.52],[1,16.58],[4,16.57],[15,16.85],[16,16.96],[19.1,17.25],[19.8,17.29],[30,17.51],[39,17.84],[42,17.95],[47.9,18],[72,18.25],[77.9,18.33],[99,18.56],[99.9,18.57]]},"2000cn":{"label":"SN 2000cn","type":"偏暗 Ia · 91bg 型","peak":"2000-06-12","tempo":"快速熄灭","hue":34.0,"lum":0.72,"v30":1.68,"V":[[-8,17.47],[-7,17.26],[-6,17.03],[-4.9,16.89],[-4.1,16.86],[2,16.59],[3,16.58],[3.9,16.61],[4.9,16.64],[8,16.82],[8.9,16.93],[21.1,17.88],[50.9,19.15],[81.9,19.88],[82.8,19.99],[83.8,20.08],[86.8,20.07],[95.8,20.33],[102.8,20.66]],"B":[[-8,17.62],[-7,17.35],[-6,17.18],[-4.9,16.98],[-4.1,16.92],[2,16.9],[3,16.96],[3.9,17.02],[4.9,17.07],[8,17.46],[8.9,17.56],[21.1,19.3],[50.9,20.15],[86.8,20.62],[88.8,20.66]]},"1994ae":{"label":"SN 1994ae","type":"普通 Ia","peak":"1994-11-28","tempo":"普通节奏","hue":227.9,"lum":1.0,"v30":1.33,"V":[[-12,14.83],[-10,14.13],[-8,13.69],[-7,13.51],[1,13.04],[2,13.08],[3,13.12],[4.1,13.12],[5,13.14],[9,13.31],[10,13.33],[11,13.4],[12,13.44],[15,13.64],[16,13.67],[18,13.79],[20.1,13.89],[22.1,13.96],[30.9,14.42],[36,14.68],[40,14.94],[42,14.97],[55.9,15.45],[59.9,15.54],[60.9,15.59],[65,15.65],[84.7,16.19],[98.9,16.54],[120.9,16.98]],"B":[[-12,14.87],[-10,14.11],[-8,13.73],[-7,13.52],[1,13.06],[2,13.08],[3,13.1],[4.1,13.19],[5,13.23],[9,13.44],[10,13.52],[11,13.58],[12,13.67],[15,13.93],[16,14.05],[18,14.26],[20.1,14.45],[22.1,14.67],[30.9,15.49],[36,15.79],[40,15.95],[42,16],[55.9,16.26],[59.9,16.34],[60.9,16.35],[65,16.38],[84.7,16.64],[98.9,16.86],[120.9,17.23]]},"1998es":{"label":"SN 1998es","type":"偏亮 Ia · 91T 型","peak":"1998-11-24","tempo":"普通节奏","hue":318.0,"lum":1.15,"v30":1.24,"V":[[-6.2,14.27],[-5,14.13],[-4.1,14.06],[-3.2,13.99],[-1.1,13.93],[-0.1,13.89],[1,13.86],[2,13.86],[2.8,13.84],[16.8,14.46],[17.8,14.45],[22.7,14.72],[46.7,15.9],[53.8,16.11],[54.7,16.12],[74.7,16.73],[82.7,16.94],[91.7,17.45]],"B":[[-6.2,14.29],[-5,14.23],[-4.1,14.09],[-3.2,14.03],[-1.1,13.95],[-0.1,13.96],[1,13.97],[2,13.97],[2.8,14.02],[16.8,14.88],[17.8,14.97],[22.7,15.53],[46.7,17.01],[53.8,17.19],[54.7,17.19],[74.7,17.49],[82.7,17.57],[91.7,17.95]]},"2000dk":{"label":"SN 2000dk","type":"偏暗 Ia · 91bg 型","peak":"2000-09-24","tempo":"快速熄灭","hue":22.0,"lum":0.72,"v30":1.86,"V":[[-4.6,15.9],[-2.6,15.69],[-1.7,15.65],[-0.6,15.58],[1.2,15.57],[6.2,15.67],[9.5,15.91],[13.3,16.15],[32.1,17.59],[61.3,18.53],[63.2,18.61],[94.2,19.52],[121.1,20.25]],"B":[[-4.6,15.92],[-2.6,15.7],[-1.7,15.66],[-0.6,15.63],[1.2,15.64],[6.2,16],[9.5,16.43],[13.3,17.02],[32.1,18.68],[61.3,19.39],[63.2,19.3],[94.2,19.87],[121.1,20.35]]},"1998aq":{"label":"SN 1998aq","type":"普通 Ia","peak":"1998-04-27","tempo":"普通节奏","hue":239.3,"lum":1.0,"v30":1.48,"V":[[-10.8,13.71],[-9.8,13.43],[-8.8,13.21],[-7.8,13.03],[-6.8,12.88],[-5.7,12.76],[-4.7,12.67],[-2.7,12.53],[-0.7,12.47],[0.4,12.46],[1.3,12.47],[3.3,12.5],[5.2,12.55],[6.4,12.59],[8.3,12.68],[18.3,13.3],[20.3,13.41],[22.3,13.53],[25.2,13.69],[29.3,13.9],[32.2,14.08],[49.2,14.86],[51.3,14.94],[56.3,14.96],[64.2,15.16],[79.2,15.56],[82.2,15.64],[93.2,15.91]],"B":[[-10.8,13.55],[-9.8,13.26],[-8.8,13.05],[-7.8,12.86],[-6.8,12.72],[-5.7,12.6],[-4.7,12.52],[-2.7,12.41],[-0.7,12.36],[0.4,12.37],[1.3,12.38],[3.3,12.45],[5.2,12.56],[6.4,12.63],[8.3,12.77],[18.3,13.84],[20.3,14.12],[22.3,14.37],[25.2,14.7],[29.3,15.01],[32.2,15.21],[49.2,15.79],[51.3,15.78],[56.3,15.83],[64.2,15.94],[79.2,16.14],[82.2,16.2],[93.2,16.35]]},"1999dq":{"label":"SN 1999dq","type":"偏亮 Ia · 91T 型","peak":"1999-09-14","tempo":"普通节奏","hue":327.0,"lum":1.15,"v30":1.28,"V":[[-9.5,15.32],[-8.5,15.16],[-7.6,15.07],[-6.5,14.96],[-4.5,14.77],[-2.4,14.74],[-1.5,14.7],[-0.5,14.71],[0.4,14.7],[1.4,14.68],[2.4,14.7],[3.5,14.68],[5.5,14.71],[17.5,15.27],[18.5,15.4],[22.4,15.56],[25.4,15.7],[27.5,15.81],[30.4,15.98],[32.4,16.09],[51.4,16.87],[76.3,17.52],[85.3,17.62],[91.3,17.82],[110.3,18.27],[111.3,18.29]],"B":[[-9.5,15.48],[-8.5,15.32],[-7.6,15.2],[-6.5,15.09],[-4.5,14.95],[-2.4,14.89],[-1.5,14.85],[-0.5,14.86],[0.4,14.85],[1.4,14.89],[2.4,14.89],[3.5,14.92],[5.5,14.98],[17.5,16.01],[22.4,16.61],[25.4,16.91],[27.5,17.07],[30.4,17.3],[32.4,17.44],[51.4,18.02],[76.3,18.33],[85.3,18.53],[110.3,18.87]]},"1996bo":{"label":"SN 1996bo","type":"普通 Ia","peak":"1996-10-30","tempo":"快速熄灭","hue":262.1,"lum":1.0,"v30":1.59,"V":[[-5.6,16.15],[-1.6,15.81],[-0.7,15.79],[1.3,15.75],[5.3,15.84],[7.4,15.91],[9.5,16.06],[11.5,16.14],[14.5,16.37],[18.5,16.55],[25.4,16.94],[40.4,18.23],[45.4,18.32]],"B":[[-5.6,16.42],[-1.6,16.16],[-0.7,16.15],[1.3,16.22],[5.3,16.37],[7.4,16.57],[9.5,16.81],[11.5,17.02],[14.5,17.37],[18.5,17.84],[25.4,18.47],[40.4,18.72],[45.4,18.91]]},"1995bd":{"label":"SN 1995bd","type":"偏亮 Ia · 91T 型","peak":"1996-01-05","tempo":"普通节奏","hue":336.0,"lum":1.15,"v30":1.34,"V":[[-9.9,17.22],[-8.8,17.07],[-8,16.94],[-6.1,16.7],[0,16.49],[1,16.51],[2,16.5],[4.1,16.58],[8,16.76],[8.9,16.8],[11.9,17.03],[12.9,17.09],[13.9,17.14],[15.1,17.2],[19.1,17.36],[29.9,17.83],[41.9,18.39],[43.9,18.48],[74.9,19.33],[94.9,19.86]],"B":[[-9.9,17.91],[-8.8,17.74],[-8,17.61],[-6.1,17.4],[0,17.29],[1,17.36],[2,17.37],[4.1,17.5],[8,17.77],[8.9,17.83],[11.9,18.11],[12.9,18.16],[13.9,18.21],[15.1,18.34],[19.1,18.64],[29.9,19.54],[41.9,20.07],[43.9,20.06],[74.9,20.61],[94.9,20.91]]},"1998ef":{"label":"SN 1998ef","type":"普通 Ia","peak":"1998-10-24","tempo":"慢慢熄灭","hue":216.4,"lum":1.0,"v30":1.15,"V":[[-4.2,15.68],[-3,15.52],[-0.9,15.32],[0,15.21],[26.1,16.22],[84.9,18.37],[105.8,18.93],[113.8,19.07]],"B":[[-4.2,15.63],[-3,15.49],[-0.9,15.27],[0,15.17],[26.1,17.38],[84.9,18.92],[105.8,19.23],[113.8,19.4]]},"1999gp":{"label":"SN 1999gp","type":"偏亮 Ia · 91T 型","peak":"2000-01-06","tempo":"慢慢熄灭","hue":300.0,"lum":1.15,"v30":1.14,"V":[[-4.1,16.34],[-3.2,16.21],[-1.3,16.23],[1.7,16.14],[3.6,16.14],[5.7,16.28],[14.7,16.56],[20.6,16.87],[30.6,17.31],[31.7,17.32],[39.7,17.82]],"B":[[-4.1,16.33],[-3.2,16.29],[-1.3,16.2],[1.7,16.25],[3.6,16.29],[5.7,16.48],[14.7,17.01],[20.6,17.59],[30.6,18.46],[31.7,18.58],[39.7,19]]},"1999cc":{"label":"SN 1999cc","type":"普通 Ia","peak":"1999-05-19","tempo":"快速熄灭","hue":285.0,"lum":1.0,"v30":1.74,"V":[[-5.1,16.95],[0,16.88],[18.9,17.93],[21.9,18.19],[25.9,18.51],[116.8,20.84]],"B":[[-5.1,16.95],[0,16.91],[18.9,19.1],[21.9,19.39],[25.9,19.66],[116.8,21.49]]},"1998ab":{"label":"SN 1998ab","type":"偏亮 Ia · 91T 型","peak":"1998-04-17","tempo":"快速熄灭","hue":345.0,"lum":1.15,"v30":1.59,"V":[[-13.8,16.57],[0,16.22],[2,16.28],[5.2,16.39],[10.1,16.75],[11.1,16.78],[16,17.11],[18,17.21],[32,17.91],[35,18.04],[41,18.25],[44,18.35],[60,18.7],[67.1,18.86]],"B":[[-13.8,16.6],[0,16.38],[2,16.53],[5.2,16.85],[10.1,17.43],[11.1,17.58],[16,18.13],[18,18.3],[32,19.1],[41,19.36],[44,19.5],[60,19.65],[67.1,19.66]]},"1998dh":{"label":"SN 1998dh","type":"普通 Ia","peak":"1998-08-01","tempo":"慢慢熄灭","hue":205.0,"lum":1.0,"v30":1.15,"V":[[-5,14.72],[0,14.14],[18.9,14.66],[20.9,14.78],[29,15.23],[43,16.05],[50.9,16.29],[83.9,17.13],[109.8,17.73]],"B":[[-5,14.74],[0,14.19],[18.9,15.53],[20.9,15.75],[29,16.57],[43,17.29],[50.9,17.41],[83.9,17.86],[109.8,18.23]]},"2000fa":{"label":"SN 2000fa","type":"普通 Ia","peak":"2000-12-20","tempo":"快速熄灭","hue":273.6,"lum":1.0,"v30":1.62,"V":[[-16.9,17.06],[0,16.11],[3,16.24],[8,16.55],[8.9,16.58],[31,17.78],[35,17.98],[54.9,18.54],[60.8,18.74],[64.9,18.8],[95.9,19.6],[123.8,20.24]],"B":[[-16.9,17.18],[0,16.36],[3,16.57],[8,17.04],[8.9,17.15],[31,19.08],[35,19.22],[54.9,19.46],[60.8,19.53],[64.9,19.61],[95.9,20.13],[123.8,20.55]]}};</script>
@@ -241,7 +246,7 @@ addCloth(matClay);
       if (p.y < 0.24) lowIdx.push(i); if (p.z < 0.0 && p.y < 0.4) backIdx.push(i); i++;
     }
     template = g.scene; window.__showStarted = true; $('load').remove();
-  }, err => { $('load').textContent = '模型载入失败：' + (err && err.message ? err.message : '未知错误'); });
+  }, err => { $('load').textContent = T.loadFail + (err && err.message ? err.message : T.unknown); });
 }
 
 // ---------- particles ----------
@@ -351,14 +356,60 @@ function updateFx(dt, run) {
   }
 }
 
+// ---------- language ----------
+const I18N = {
+  en: {
+    title: 'SUPERNOVA · The Beauty of Destruction', brandSub: ' · The Beauty of Destruction', loading: 'Building the show…', loadFail: 'The model failed to load: ', unknown: 'unknown error',
+    hint: 'Hover over a model to see its name; click to pause the show', hintTouch: 'Tap a model to pause the show and see its name',
+    cam: 'Camera View', camShort: 'Camera', shots: ['Side tracking', '45° high', 'Top-down'], shotsShort: ['Side', '45°', 'Top'],
+    free: 'Free View', dim: 'Light · Dim', full: 'Light · Full', bar: 'Camera and lighting',
+    camTitle: 'Rotating cameras: side tracking / 45° high / top-down', freeTitle: 'Choose your own viewing angle', lightTitle: 'Toggle the overall lighting',
+    rise: 'Brightening', peak: 'Peak', fall: 'Fading', rel: (sg, n) => `${sg}${n} days from peak`, bright: n => `brightness ${n}%`,
+    curve: 'Light curve · V band · peak ', tagHint: 'White dot: this moment · grey dots: real observations · click anywhere to continue',
+    types: { '普通 Ia': 'Normal Ia', '偏亮 Ia · 91T 型': 'Bright Ia · 91T-like', '偏暗 Ia · 91bg 型': 'Faint Ia · 91bg-like', '特殊 Ia': 'Peculiar Ia', '极超新星 · Ic 型': 'Hypernova · Ic' },
+    tempo: { '慢慢熄灭': 'slow fade', '普通节奏': 'steady fade', '快速熄灭': 'fast fade' },
+    notes: { '2006gz': 'possibly two merged white dwarfs; one of the slowest-fading type Ia', '1999by': 'a faint 91bg-like event that reddens and fades the fastest', '1998bu': 'a textbook type Ia, used as the baseline look' }
+  },
+  zh: {
+    title: 'SUPERNOVA 秀场', brandSub: ' · 毁灭之美', loading: '正在搭建秀场…', loadFail: '模型载入失败：', unknown: '未知错误',
+    hint: '把鼠标放在角色上看名字，点击暂停走秀', hintTouch: '点击角色暂停走秀并查看名字',
+    cam: 'Camera View', camShort: '镜头', shots: ['侧面跟拍', '斜上 45°', '正上方俯拍'], shotsShort: ['侧拍', '45°', '俯拍'],
+    free: 'Free View', dim: 'Light · 微光', full: 'Light · 全场', bar: '镜头与光效',
+    camTitle: '多机位轮播：侧面跟拍 / 斜上 45° / 正上方俯拍', freeTitle: '自由调整观看角度', lightTitle: '切换整体光效',
+    rise: '变亮中', peak: '峰值', fall: '熄灭中', rel: (sg, n) => `相对峰值 ${sg}${n} 天`, bright: n => `亮度 ${n}%`,
+    curve: '光变曲线 · V 波段 · 峰值 ', tagHint: '白点是此刻的位置，灰点是真实观测 · 点击任意处继续',
+    types: null, tempo: null, notes: null
+  }
+};
+let lang = 'en'; try { if (localStorage.getItem('sn-lang') === 'zh') lang = 'zh'; } catch (e) {}
+let T = I18N[lang];
+const tr = (map, v) => (map && map[v]) || v;
+function camLabel() { return innerWidth < 560 ? T.camShort + ' · ' + T.shotsShort[shot] : T.cam + ' · ' + T.shots[shot]; }
+function applyLang() {
+  T = I18N[lang];
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh';
+  document.title = T.title; $('brandSub').textContent = T.brandSub;
+  if ($('load') && !template) $('load').textContent = T.loading;
+  $('hint').textContent = matchMedia('(hover: none)').matches ? T.hintTouch : T.hint;
+  $('bar').setAttribute('aria-label', T.bar);
+  bCam.textContent = camMode === 'cam' ? camLabel() : T.cam; bCam.title = T.camTitle;
+  bFree.textContent = T.free; bFree.title = T.freeTitle;
+  bLight.textContent = fullLight ? T.full : T.dim; bLight.title = T.lightTitle;
+  $('tagHint').textContent = T.tagHint;
+  $('lEN').setAttribute('aria-pressed', lang === 'en'); $('lZH').setAttribute('aria-pressed', lang === 'zh');
+  if (paused && picked >= 0) fillTag();
+}
+function setLang(l) { lang = l; try { localStorage.setItem('sn-lang', l); } catch (e) {} applyLang(); }
+
 // ---------- UI ----------
 let paused = false, picked = -1, camMode = 'cam', fullLight = false, hovered = -1, mouse = null, hoverTick = 0;
 const SHOTS = ['侧面跟拍', '斜上 45°', '正上方俯拍'], SHOT_LEN = 10; let shot = 0, shotT = 0, subject = -1;
 const bCam = $('bCam'), bFree = $('bFree'), bLight = $('bLight');
-function setCam(m) { if (m === 'cam' && camMode !== 'cam') { shot = 0; shotT = 0; subject = -1; } camMode = m; camera.up.set(0, 1, 0); bCam.textContent = m === 'cam' ? 'Camera View · ' + SHOTS[shot] : 'Camera View'; bCam.setAttribute('aria-pressed', m === 'cam'); bFree.setAttribute('aria-pressed', m === 'free'); controls.enabled = m === 'free'; if (m === 'free') controls.target.copy(camTgt); }
-bCam.textContent = 'Camera View · ' + SHOTS[0];
+$('lEN').onclick = () => setLang('en'); $('lZH').onclick = () => setLang('zh');
+function setCam(m) { if (m === 'cam' && camMode !== 'cam') { shot = 0; shotT = 0; subject = -1; } camMode = m; camera.up.set(0, 1, 0); bCam.textContent = m === 'cam' ? camLabel() : T.cam; bCam.setAttribute('aria-pressed', m === 'cam'); bFree.setAttribute('aria-pressed', m === 'free'); controls.enabled = m === 'free'; if (m === 'free') controls.target.copy(camTgt); }
+applyLang();
 bCam.onclick = () => setCam('cam'); bFree.onclick = () => setCam('free');
-bLight.onclick = () => { fullLight = !fullLight; bLight.setAttribute('aria-pressed', fullLight); bLight.textContent = fullLight ? 'Light · 全场' : 'Light · 微光'; };
+bLight.onclick = () => { fullLight = !fullLight; bLight.setAttribute('aria-pressed', fullLight); bLight.textContent = fullLight ? T.full : T.dim; };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let downAt = null;
 renderer.domElement.addEventListener('pointermove', e => { mouse = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerleave', () => { mouse = null; });
@@ -377,11 +428,11 @@ renderer.domElement.addEventListener('pointerup', e => {
 function fillTag() {
   const sl = slots[picked]; if (!sl || !sl.sn) return;
   $('tagName').textContent = sl.sn.label;
-  $('tagType').textContent = sl.sn.type + ' · ' + sl.sn.tempo;
-  const phase = sl.d < -1 ? '变亮中' : sl.d < 2 ? '峰值' : '熄灭中';
-  $('tagState').textContent = phase + ' · 相对峰值 ' + (sl.d >= 0 ? '+' : '−') + Math.abs(sl.d).toFixed(1) + ' 天 · 亮度 ' + Math.round(sl.b * 100) + '%';
+  $('tagType').textContent = tr(T.types, sl.sn.type) + ' · ' + tr(T.tempo, sl.sn.tempo);
+  const phase = sl.d < -1 ? T.rise : sl.d < 2 ? T.peak : T.fall;
+  $('tagState').textContent = phase + ' · ' + T.rel(sl.d >= 0 ? '+' : '−', Math.abs(sl.d).toFixed(1)) + ' · ' + T.bright(Math.round(sl.b * 100));
   $('tagName').style.color = sl.pal.css;
-  $('tagPeak').textContent = '光变曲线 · V 波段 · 峰值 ' + sl.sn.peak + (sl.sn.note ? ' · ' + sl.sn.note : '');
+  const note = T.notes ? T.notes[sl.key] : sl.sn.note; $('tagPeak').textContent = T.curve + sl.sn.peak + (note ? ' · ' + note : '');
   drawSpark(sl);
   $('tag').style.display = 'block';
 }
@@ -397,7 +448,6 @@ function drawSpark(sl) {
   const cx = X(sl.d), cy = Y(magAt(sn.V, sl.d)); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
   g.strokeStyle = sl.pal.css; g.lineWidth = 3; g.stroke();
 }
-if (matchMedia('(hover: none)').matches) $('hint').textContent = '点击角色暂停走秀并查看名字';
 setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
 
 // ---------- loop ----------
@@ -506,7 +556,7 @@ renderer.setAnimationLoop(() => {
   let fogWant = 0.045, cutA = 0, fov = 40;
   if (camMode === 'cam') {
     let cut = false;
-    if (run) { shotT += dt; if (shotT >= SHOT_LEN) { shotT = 0; shot = (shot + 1) % SHOTS.length; cut = true; bCam.textContent = 'Camera View · ' + SHOTS[shot]; } }
+    if (run) { shotT += dt; if (shotT >= SHOT_LEN) { shotT = 0; shot = (shot + 1) % SHOTS.length; cut = true; bCam.textContent = camLabel(); } }
     if (shotT < dt * 1.5) cut = true;
     cutA = Math.max(smooth(SHOT_LEN - 0.45, SHOT_LEN, shotT), 1 - smooth(0, 0.45, shotT));
     if (shot === 0) { // side tracking shot on one model, kept for the whole shot
@@ -555,7 +605,7 @@ renderer.setAnimationLoop(() => {
   const sh = reduce || paused ? 0 : shake * shake * 0.14, te = showT, off = new THREE.Vector3(Math.sin(te * 61) + Math.sin(te * 37), Math.sin(te * 53) + Math.sin(te * 29), Math.sin(te * 47) * 0.5).multiplyScalar(sh);
   camera.position.add(off); composer.render(); camera.position.sub(off);
 });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { if (camMode === 'cam') bCam.textContent = camLabel(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
 }
 </script>
 </body>

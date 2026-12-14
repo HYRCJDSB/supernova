@@ -1,3 +1,14 @@
+# SUPERNOVA · The Beauty of Destruction
+
+Live: https://hyrcjdsb.github.io/supernova/
+
+A fashion show lit only by the supernovae themselves. The light curves of 19 real supernovae (CfA Supernova Archive) become original alien models walking a one-way runway: brightness, colour and the moment of explosion all come from the data. The page opens in English; use the EN / 中文 switch at the top right.
+
+- `index.html`: the whole show (real-time Three.js; the model and data are embedded in the file)
+- Hover a model to see its name, click it to pause and see its light curve; the bottom bar switches Camera View / Free View / Light
+
+---
+
 # SUPERNOVA · 毁灭之美
 
 在线观看：https://hyrcjdsb.github.io/supernova/
