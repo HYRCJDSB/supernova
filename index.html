@@ -16,6 +16,7 @@
 /* VOICE: 深夜里的一场无声发布会，只有超新星自己在发光
    IDEA: 一条永不停歇的单行梯台，三颗超新星像模特一样轮流出场，身上的光点照亮脚下的路
    PICTURE: 漆黑秀场里，散景般的彩色光点附着在长衫上，只照亮角色本身和梯台的一小块
+   DOOR: 两扇推拉门慢慢滑开，门口是一面一直在流动的液态汞；模特穿出来时闪白热、荡开波纹，然后冷却成这颗超新星的颜色
    COLOR and TYPE: 近乎全黑；光点按阶段变色；标题 Unbounded Black，小字 Space Grotesk，类型里的 Ia / Ic 用 Space Mono，中文 Noto Sans SC
    LAYOUT: 画面占满；左上一个极小的品牌字；底部三个按钮；点击角色时浮出名牌 */
 :root{color-scheme:dark;--ink:#f1ece6;--dim:#9c95a3;--acc:#c85aff}
@@ -160,7 +161,7 @@ const runway = new THREE.Mesh(new THREE.BoxGeometry(RW, RH, RL), [sideMat, sideM
 runway.position.set(0, RH / 2, RZ); scene.add(runway);
 
 // ---------- the glowing doorway the models step out of ----------
-const DZ = Z0 - 2.1, DW = 1.5, DH = 2.9;
+const DZ = Z0 - 2.1, DW = 1.5, DH = 2.9; let DOOR = null, bloomDoor = 0;
 {
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x07070a, roughness: 0.9 });
   const wall = (w, h, x, y, z, d = 0.12) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat); m.position.set(x, y, z); scene.add(m); };
@@ -169,22 +170,68 @@ const DZ = Z0 - 2.1, DW = 1.5, DH = 2.9;
   wall((WW - DW) / 2, WH, DW / 2 + (WW - DW) / 4, WH / 2, DZ);             // right of door
   wall(DW, WH - base - DH, 0, base + DH + (WH - base - DH) / 2, DZ);        // above door
   wall(DW, base, 0, base / 2, DZ);                                         // under door (runway end)
-  // light chamber behind the door
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.97, 0.93), toneMapped: false });
+  // ---- the door: a deep light chamber (bright in the middle, dark towards the edges), a curtain of flowing liquid mercury, two sliding leaves ----
+  const gradTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 116, 6, 128, 128, 160); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#f2f2f2'); gr.addColorStop(0.62, '#7a7a7a'); gr.addColorStop(1, '#0a0a0a'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const merc = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uCol: { value: new THREE.Color(1, 0.97, 0.93) }, uLevel: { value: 1 }, uFlash: { value: 0 }, uRip: { value: new THREE.Vector4(0, 1, 9, 0) }, uSize: { value: new THREE.Vector2(DW - 0.02, DH - 0.01) } }]),
+    fog: true,
+    vertexShader: `varying vec2 vUv; varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `uniform float uTime, uLevel, uFlash; uniform vec3 uCol; uniform vec4 uRip; uniform vec2 uSize; varying vec2 vUv; varying vec3 vW;
+#include <fog_pars_fragment>
+vec3 perm(vec3 x){ return mod(((x * 34.0) + 1.0) * x, 289.0); }
+float snoise(vec2 v){ const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+  vec2 i = floor(v + dot(v, C.yy)); vec2 x0 = v - i + dot(i, C.xx); vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec4 x12 = x0.xyxy + C.xxzz; x12.xy -= i1; i = mod(i, 289.0);
+  vec3 p = perm(perm(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+  vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0); m = m * m; m = m * m;
+  vec3 x = 2.0 * fract(p * C.www) - 1.0; vec3 h = abs(x) - 0.5; vec3 ox = floor(x + 0.5); vec3 a0 = x - ox;
+  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+  vec3 g; g.x = a0.x * x0.x + h.x * x0.y; g.yz = a0.yz * x12.xz + h.yz * x12.yw; return 130.0 * dot(m, g); }
+float fbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 3; i++) { s += a * snoise(p); p = p * 1.9 + vec2(1.7, 9.2); a *= 0.42; } return s; }
+float H(vec2 p){ // liquid surface height: big slow swirls, flowing downwards
+  vec2 q = p * vec2(0.78, 0.52); q.y += uTime * 0.07;
+  vec2 w = vec2(fbm(q * 0.8 + vec2(0.0, uTime * 0.03)), fbm(q * 0.8 + vec2(5.2, 1.3) - vec2(0.0, uTime * 0.025)));
+  float h = fbm(q + 0.9 * w);
+  float d = length(p - uRip.xy), tau = uRip.z;                       // a ring wave where the model breaks through
+  h += uRip.w * sin(9.0 * d - 6.0 * tau) * exp(-1.6 * d - 0.6 * tau) * smoothstep(0.0, 0.3, 0.67 * tau - d + 0.3);
+  return h; }
+void main(){
+  vec2 p = vec2((vUv.x - 0.5) * uSize.x, vUv.y * uSize.y);
+  float e = 0.02, h = H(p), hx = H(p + vec2(e, 0.0)), hy = H(p + vec2(0.0, e));
+  vec3 n = normalize(vec3(-(hx - h) / e * 0.32, -(hy - h) / e * 0.32, 1.0));
+  vec3 r = reflect(normalize(vW - cameraPosition), n);   // highlights slide as the camera moves
+  // a simple studio around the mercury: a soft bright ceiling and one sharp light line, so the folds catch hard highlights
+  float line = exp(-pow((r.y - 0.18 + 0.5 * r.x * r.x) / 0.07, 2.0));
+  float line2 = exp(-pow((r.y + 0.32 - 0.3 * r.x) / 0.05, 2.0)) * 0.5;
+  float sky = smoothstep(0.1, 0.9, r.y);
+  float env = 0.05 + 0.55 * sky + 1.25 * line + line2;
+  vec2 c = (vUv - vec2(0.5, 0.55)) * vec2(1.0, 0.8) * 2.0;
+  float vig = smoothstep(1.15, 0.1, length(c));                      // bright in the middle, dark towards the edges
+  vec3 col = uCol * (env * (0.06 + 1.25 * vig) + 0.22 * vig * vig) * uLevel + uFlash * vig * vec3(0.5);
+  gl_FragColor = vec4(col, 1.0);
+#include <fog_fragment>
+}`
+  });
+  const glow = new THREE.MeshBasicMaterial({ map: gradTex, color: new THREE.Color(1.0, 0.97, 0.93), toneMapped: false });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(DW + 0.6, DH + 0.4), glow); back.position.set(0, base + DH / 2, DZ - 3.6); scene.add(back);
-  const sideMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.78, 0.76, 0.74), toneMapped: false });
-  for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, DH + 0.4, 3.6), sideMat); m.position.set(sx * (DW / 2 + 0.03), base + DH / 2, DZ - 1.8); scene.add(m); }
-  const ceil = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.12, 0.06, 3.6), sideMat); ceil.position.set(0, base + DH + 0.03, DZ - 1.8); scene.add(ceil);
-  const flo = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.12, base, 3.6), new THREE.MeshStandardMaterial({ color: 0x8a8682, roughness: 0.6 })); flo.position.set(0, base / 2, DZ - 1.8); scene.add(flo);
-  // translucent frosted panel in the doorway: the model is a silhouette until it steps through
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.98, 0.95), transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }));
-  panel.position.set(0, base + DH / 2, DZ - 0.9); panel.renderOrder = 2; scene.add(panel);
+  // inner walls fade from dark at the doorway to bright at the back
+  const depthMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.85, 0.83, 0.8), toneMapped: false, side: THREE.DoubleSide });
+  const shade = (geo) => { const p = geo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const u = Math.min(1, Math.max(0, (DZ - p.getZ(i)) / 3.6)), v = 0.04 + 0.96 * u * u; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; };
+  for (const sx of [-1, 1]) { const g = new THREE.PlaneGeometry(3.6, DH + 0.4, 12, 1); g.rotateY(sx * Math.PI / 2); g.translate(sx * DW / 2, base + DH / 2, DZ - 1.8); scene.add(new THREE.Mesh(shade(g), depthMat)); }
+  { const g = new THREE.PlaneGeometry(DW, 3.6, 1, 12); g.rotateX(Math.PI / 2); g.translate(0, base + DH, DZ - 1.8); scene.add(new THREE.Mesh(shade(g), depthMat)); }
+  { const g = new THREE.PlaneGeometry(DW, 3.6, 1, 12); g.rotateX(-Math.PI / 2); g.translate(0, base, DZ - 1.8); scene.add(new THREE.Mesh(shade(g), depthMat)); }
+  // the mercury curtain just inside the doorway: opaque, so the model is hidden until it breaks through
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(DW - 0.02, DH - 0.01), merc); m.position.set(0, base + DH / 2, DZ - 0.3); scene.add(m); }
   // thin lit frame
   const fm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.88, 0.85), toneMapped: false });
   for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, DH, 0.05), fm); m.position.set(sx * DW / 2, base + DH / 2, DZ + 0.07); scene.add(m); }
   const top = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.035, 0.035, 0.05), fm); top.position.set(0, base + DH, DZ + 0.07); scene.add(top);
+  // two dark leaves that slide into the wall; closed they leave a thin slit
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.85 });
+  const leaves = [-1, 1].map(sx => { const m = new THREE.Mesh(new THREE.BoxGeometry(DW / 2, DH, 0.05), leafMat); m.position.set(sx * (DW / 4 + 0.018), base + DH / 2, DZ); scene.add(m); return m; });
+  DOOR = { merc, glow, depthMat, fm, leaves, base };
   // the light spilling out of the doorway onto the first metres of the runway
-  const spill = new THREE.SpotLight(0xfff4ea, 14, 11, 0.62, 0.7, 1.6); spill.position.set(0, base + DH * 0.85, DZ - 0.6); spill.target.position.set(0, RH, DZ + 4); scene.add(spill, spill.target);
+  const spill = new THREE.SpotLight(0xfff4ea, 14, 11, 0.62, 0.7, 1.6); spill.position.set(0, base + DH * 0.85, DZ - 0.6); spill.target.position.set(0, RH, DZ + 4); scene.add(spill, spill.target); DOOR.spill = spill;
 }
 
 // far-off bokeh in the dark, like city lights out of focus
@@ -529,7 +576,12 @@ const EDGE = (() => {
 })();
 function startOpening() {
   const el = $('intro'); el.hidden = false; opT = 0;
-  opEnd = () => { if (opT < 0) return; opT = -1; el.style.transition = 'opacity .6s'; el.classList.add('out'); document.body.classList.add('ready'); removeEventListener('keydown', opEnd); setTimeout(() => el.remove(), 700); shot = 0; shotT = 0.45; subject = -1; EDGE.visible = false; showHint(); }; // shotT past the dip-to-black so the hand-off is seamless
+  opEnd = () => { if (opT < 0) return;
+    if (opT < OP_LEN) { // skipped (or less motion asked for): go straight to the door; the door opens and the first model comes out
+      if (opT < OP_GO) { nextSpawn = showT + Math.min(OP_GO - opT, DOOR_LEAD); camTgt.set(0, RH + 0.42, Z0 - (Z1 - Z0) / T_WALK * T_IN); } else camTgt.copy(OP_T[3]);
+      camera.position.copy(OP_P[3]); camera.lookAt(camTgt); controls.target.copy(camTgt); camera.fov = 40; camera.updateProjectionMatrix();
+    }
+    opT = -1; el.style.transition = 'opacity .6s'; el.classList.add('out'); document.body.classList.add('ready'); removeEventListener('keydown', opEnd); setTimeout(() => el.remove(), 700); shot = 0; shotT = 0.45; subject = -1; EDGE.visible = false; showHint(); }; // shotT past the dip-to-black so the hand-off is seamless
   el.addEventListener('pointerdown', opEnd); addEventListener('keydown', opEnd);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) opEnd();
 }
@@ -551,6 +603,34 @@ function opFrame(t) { // camera, title, runway edge lights for opening time t; r
 }
 function showHint() { const h = $('hint'); if (paused) return; h.style.opacity = 1; setTimeout(() => { h.style.opacity = 0; }, 7000); }
 
+// ---------- door animation: slow sliding leaves, the mercury always flowing, white-hot as the model breaks through, then the supernova's colour ----------
+const DOOR_LEAD = 2.0;                                  // the leaves start to part this long before the model starts walking
+const DOOR_WHITE = new THREE.Color(1.0, 0.97, 0.93), MERC = new THREE.Color(0.86, 0.88, 0.92), doorCol = new THREE.Color(), doorTmp = new THREE.Color();
+const MEM_T = (DZ - 0.3 - (Z0 - (Z1 - Z0) / T_WALK * T_IN)) / ((Z1 - Z0) / T_WALK); // when the model reaches the curtain (s after it starts)
+function updateDoor(dt) {
+  let ns = null; for (const sl of slots) if (sl.active && (!ns || sl.start > ns.start)) ns = sl;
+  const ua = opT >= 0 ? opT - OP_GO + DOOR_LEAD : showT - nextSpawn + DOOR_LEAD;   // >= 0: the next model is about to come
+  let u = 99, pal = null, cool = 0, bright = 0, tb = -9;
+  if (ua < DOOR_LEAD && (ua >= 0 || opT >= 0)) {    // the leaves start to part; the light warms up from the last colour to white
+    u = ua; pal = ns ? ns.pal : null; const w = smooth(0, 1.8, u); cool = pal ? 1 - w : 0; bright = w;
+  } else if (ns) { u = showT - ns.start + DOOR_LEAD; pal = ns.pal; tb = u - DOOR_LEAD - MEM_T; cool = smooth(0.3, 4.5, tb); bright = 1 - cool; }
+  const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const open = u < 0 ? 0 : u < 2.8 ? ease(u / 2.8) : u < 6.5 ? 1 : 1 - ease(clamp01((u - 6.5) / 3.0));   // 2.8 s to open, 3 s to close
+  const flash = tb > -0.6 ? smooth(-0.6, 0, tb) * (1 - smooth(0.3, 2.6, tb)) : 0;                      // white-hot as the model breaks through
+  doorTmp.setRGB(...(pal ? pal.peak[1] : [1, .97, .93]));
+  doorCol.copy(DOOR_WHITE).lerp(doorTmp, cool);
+  const level = 0.3 + 0.7 * Math.max(open, bright) + 0.35 * flash;
+  DOOR.glow.color.copy(doorCol).multiplyScalar(level);
+  DOOR.depthMat.color.copy(doorCol).multiplyScalar(0.85 * level);
+  DOOR.fm.color.copy(doorCol).multiplyScalar(0.6 + 0.3 * level);
+  const mu = DOOR.merc.uniforms; mu.uTime.value += dt;
+  mu.uCol.value.copy(MERC).lerp(doorTmp, 0.75 * cool); mu.uLevel.value = 0.35 + 0.65 * Math.max(open, bright); mu.uFlash.value = flash;
+  mu.uRip.value.set(0, 1.0, Math.max(0, tb), tb > 0 && tb < 6 ? 0.55 : 0);
+  DOOR.leaves.forEach((m, i) => { const sx = i ? 1 : -1; m.position.x = sx * (DW / 4 + 0.018 + open * (DW / 2 + 0.03)); });
+  DOOR.spill.color.copy(doorCol); DOOR.spill.intensity = (2.5 + 11.5 * open) * (0.6 + 0.4 * level);
+  bloomDoor = 0.7 * flash;
+}
+
 // ---------- loop ----------
 const clock = new THREE.Clock(), tmpW = new THREE.Vector3(), tmpN = new THREE.Vector3(), nmats = slots.map(() => new THREE.Matrix3()), camTgt = new THREE.Vector3(0, RH + 0.4, Z0);
 const RAYS = 180, rayGeo = new THREE.BufferGeometry(), rayPos = new Float32Array(RAYS * 6), rayCol = new Float32Array(RAYS * 6);
@@ -566,6 +646,7 @@ renderer.setAnimationLoop(() => {
   const run = !paused && !(opT >= 0 && opT < OP_GO);
   if (run) { showT += dt; clothU.uTime.value += dt; }
   // schedule: one model every SPACING seconds, cycling through the supernovae
+  updateDoor((run || opT >= 0) ? dt : 0);
   if (run && showT >= nextSpawn) { const free = slots.findIndex(s => !s.active); if (free >= 0) activate(free); nextSpawn = showT + SPACING; }
   if (opT >= 0) house = opFrame(opT);
   hemi.intensity += ((fullLight ? 1.6 : 0.5 * house) - hemi.intensity) * (1 - Math.exp(-dt * 4));
@@ -656,7 +737,7 @@ renderer.setAnimationLoop(() => {
   }
   rayGeo.attributes.position.needsUpdate = rayGeo.attributes.color.needsUpdate = true;
   updateFx(dt, run); if (run) { shake *= Math.exp(-dt * 3.2); flashV *= Math.exp(-dt * 4.5); }
-  bloom.strength = 0.6 + 0.35 * Math.min(1, maxB) + 0.7 * flashV; $('flash').style.opacity = (0.32 * flashV).toFixed(3);
+  bloom.strength = 0.6 + 0.35 * Math.min(1, maxB) + 0.7 * flashV + 0.5 * bloomDoor; $('flash').style.opacity = (0.32 * flashV).toFixed(3);
 
   // camera view: glide alongside the model that is furthest from finishing
   let fogWant = 0.045, cutA = 0, fov = 40;
