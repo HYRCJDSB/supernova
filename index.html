@@ -34,7 +34,8 @@ html,body{margin:0;height:100%;background:#040406;color:var(--ink);font:15px/1.5
 .brand svg{width:27px;height:29px;display:block}
 body.ready .brand{opacity:1}
 .load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
-.bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:20px;padding:6px 14px;border-radius:999px;background:#0e0e12cc;border:1px solid #ffffff2e}
+.bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:20px;padding:6px 14px;border-radius:999px;background:#0e0e12cc;border:1px solid #ffffff2e;transition:opacity .8s}
+body:not(.ready) .bar{opacity:0;pointer-events:none}
 .bar button{position:relative;width:48px;height:48px;padding:0;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
 .bar button svg{width:24px;height:24px;display:block;pointer-events:none}
 .bar button[aria-pressed=true]{border-color:var(--acc);background:#c85aff29;box-shadow:0 0 16px #c85aff59}
@@ -65,10 +66,10 @@ body.ready .brand{opacity:1}
 .lang button[aria-pressed=true]{background:#ffffff14;color:var(--ink)}
 .lang button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(max-width:520px){.bar{gap:18px;padding:5px 12px}.bar button{width:44px;height:44px}}
-.intro{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 56%,#04040600 0%,#040406b3 72%);transition:opacity 1s}
+.intro{position:fixed;inset:0;display:grid;place-items:center;cursor:pointer}
 .intro[hidden]{display:none}
 .intro.out{opacity:0;pointer-events:none}
-.intro .ic{display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 16px;transform:translateY(6vh);animation:introIn 1.2s ease-out both}
+.intro .ic{display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 16px;opacity:0;will-change:transform,opacity}
 .intro .mk{position:relative;display:grid;place-items:center}
 .intro .mk svg{position:relative;width:clamp(58px,7vw,86px);height:auto;display:block}
 .intro .wm{font:900 clamp(38px,9vw,112px)/1 "Unbounded","Space Grotesk",sans-serif;color:#fff6fb;text-shadow:0 0 34px #ff4fd899}
@@ -276,7 +277,7 @@ addCloth(matClay);
       robeP.set([p.x, p.y, p.z], i * 3); robeN.set([nrm.x, nrm.y, nrm.z], i * 3);
       if (p.y < 0.24) lowIdx.push(i); if (p.z < 0.0 && p.y < 0.4) backIdx.push(i); i++;
     }
-    template = g.scene; window.__showStarted = true; $('load').remove(); startIntro();
+    template = g.scene; window.__showStarted = true; $('load').remove(); startOpening();
   }, err => { $('load').textContent = T.loadFail + (err && err.message ? err.message : T.unknown); });
 }
 
@@ -505,12 +506,50 @@ function drawFig(g, cx, cy, h, col, k) { // the model, seen from its right side,
   if (figImg.complete && figImg.naturalWidth) g.drawImage(figImg, left, top, fw, h);
   for (const [x, y, r, a, m] of FIG.p) { g.fillStyle = rgba(colOf(m), a); g.beginPath(); g.arc(left + x * h, top + y * h, Math.max(r * h, 0.7 * k), 0, Math.PI * 2); g.fill(); }
 }
-function showHint() { const h = $('hint'); if (paused) return; h.style.opacity = 1; setTimeout(() => { h.style.opacity = 0; }, 7000); }
-function startIntro() {
-  const el = $('intro'); let done = false; el.hidden = false;
-  const end = () => { if (done) return; done = true; el.classList.add('out'); document.body.classList.add('ready'); removeEventListener('keydown', end); setTimeout(() => el.remove(), 1100); showHint(); };
-  el.addEventListener('pointerdown', end); addEventListener('keydown', end); setTimeout(end, 5200);
+// ---------- opening: the camera starts high over the dark venue with the title, then swoops down the runway to the door ----------
+const OP_GO = 2.6, OP_LEN = 5.8;          // the show starts at OP_GO, so the door opens as the camera comes down; hand-off at OP_LEN
+let opT = -1, opEnd = null;
+const OP_P = [new THREE.Vector3(0, 24, 8), new THREE.Vector3(3.6, 10.5, 5), new THREE.Vector3(2.9, 3.3, -6.5), new THREE.Vector3(2.2, RH + 0.97, Z0 + 3)];
+const OP_T = [new THREE.Vector3(0, RH, -4), new THREE.Vector3(0, RH, -10), new THREE.Vector3(0, RH + 0.9, -15.5), new THREE.Vector3(0, RH + 0.42, -16)];
+const opPath = new THREE.CatmullRomCurve3(OP_P, false, 'centripetal'), opAim = new THREE.CatmullRomCurve3(OP_T, false, 'centripetal');
+// thin light strips along the top edges of the runway, used only by the opening
+const EDGE = (() => {
+  const n = 120, zs = [], geos = [], grp = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const zA = Z1 + 2, zB = DZ + 0.05, len = (zA - zB) / n;
+  for (const sx of [-1, 1]) {
+    const pos = [], idx = [];
+    for (let i = 0; i < n; i++) { const z0 = zA - i * len, z1 = z0 - len * 0.82, x = sx * (RW / 2 - 0.035), w = 0.024, b = pos.length / 3; pos.push(x - w, RH + 0.004, z0, x + w, RH + 0.004, z0, x + w, RH + 0.004, z1, x - w, RH + 0.004, z1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); if (sx < 0) zs.push((z0 + z1) / 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); geos.push(g); grp.add(new THREE.Mesh(g, mat));
+  }
+  scene.add(grp);
+  const col = new Float32Array(n * 3);
+  return { zs, col, set visible(v) { grp.visible = v; }, flush() { for (const g of geos) { const c = g.attributes.color.array; for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) c.set(col.subarray(i * 3, i * 3 + 3), (i * 4 + k) * 3); g.attributes.color.needsUpdate = true; } } };
+})();
+function startOpening() {
+  const el = $('intro'); el.hidden = false; opT = 0;
+  opEnd = () => { if (opT < 0) return; opT = -1; el.style.transition = 'opacity .6s'; el.classList.add('out'); document.body.classList.add('ready'); removeEventListener('keydown', opEnd); setTimeout(() => el.remove(), 700); shot = 0; shotT = 0.45; subject = -1; EDGE.visible = false; showHint(); }; // shotT past the dip-to-black so the hand-off is seamless
+  el.addEventListener('pointerdown', opEnd); addEventListener('keydown', opEnd);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) opEnd();
 }
+function opFrame(t) { // camera, title, runway edge lights for opening time t; returns the house-light level
+  const u = smooth(1.3, OP_LEN, t), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; // slow start, fast middle, settles at the door
+  camera.position.copy(opPath.getPoint(e)); camera.position.y += 1.2 * (1 - smooth(0, 1.3, t)); // slight sink while the title holds
+  camTgt.copy(opAim.getPoint(e)); camera.lookAt(camTgt); controls.target.copy(camTgt);
+  const fov = 50 - 10 * e; if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const el = $('intro'), ic = el.firstChild, a = smooth(0.1, 1.0, t), out = smooth(1.6, 2.8, t);
+  ic.style.opacity = (a * (1 - out)).toFixed(3);
+  ic.style.transform = `translateY(calc(${((1 - a) * 14).toFixed(1)}px - ${(16 * out).toFixed(2)}vh)) scale(${(1 - 0.16 * out).toFixed(3)})`;
+  ic.querySelector('.wm').style.letterSpacing = (0.28 * out).toFixed(3) + 'em';
+  el.style.background = `radial-gradient(ellipse at 50% 50%,#04040600 0%,#04040600 40%,rgba(4,4,6,${(0.6 * (1 - out)).toFixed(2)}) 100%)`;
+  // a faint outline of the runway while the title holds, then a pulse races down the runway to the door and fades
+  const head = Z1 + 2 + (DZ - Z1 - 2) * smooth(1.0, 3.2, t), fade = 1 - smooth(3.0, 4.6, t), base = 0.4 * (1 - smooth(1.6, 3.2, t));
+  for (let i = 0; i < EDGE.zs.length; i++) { const d = EDGE.zs[i] - head, p = d >= 0 ? Math.exp(-d / 2.6) * Math.min(1, d / 0.15) : 0, v = (base + 1.6 * p) * fade; EDGE.col[i * 3] = v; EDGE.col[i * 3 + 1] = v * 0.93; EDGE.col[i * 3 + 2] = v * 0.88; }
+  EDGE.flush();
+  return 1 - smooth(1.8, 3.6, t);
+}
+function showHint() { const h = $('hint'); if (paused) return; h.style.opacity = 1; setTimeout(() => { h.style.opacity = 0; }, 7000); }
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), tmpW = new THREE.Vector3(), tmpN = new THREE.Vector3(), nmats = slots.map(() => new THREE.Matrix3()), camTgt = new THREE.Vector3(0, RH + 0.4, Z0);
@@ -521,13 +560,16 @@ const rayDir = []; for (let i = 0; i < RAYS; i++) { const z = rnd(-0.6, 1), a = 
 let lastBurst = -99; const lastBurstPos = new THREE.Vector3(), lastBurstCol = [1, .85, .6];
 
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(0.05, clock.getDelta()), run = !paused;
+  const dt = Math.min(0.05, clock.getDelta());
   if (!template) return;
+  let house = 0; if (opT >= 0) { opT += dt; if (opT >= OP_LEN) opEnd(); }
+  const run = !paused && !(opT >= 0 && opT < OP_GO);
   if (run) { showT += dt; clothU.uTime.value += dt; }
   // schedule: one model every SPACING seconds, cycling through the supernovae
   if (run && showT >= nextSpawn) { const free = slots.findIndex(s => !s.active); if (free >= 0) activate(free); nextSpawn = showT + SPACING; }
-  hemi.intensity += ((fullLight ? 1.6 : 0.0) - hemi.intensity) * (1 - Math.exp(-dt * 4));
-  overhead.intensity += ((fullLight ? 2.2 : 0.0) - overhead.intensity) * (1 - Math.exp(-dt * 4));
+  if (opT >= 0) house = opFrame(opT);
+  hemi.intensity += ((fullLight ? 1.6 : 0.5 * house) - hemi.intensity) * (1 - Math.exp(-dt * 4));
+  overhead.intensity += ((fullLight ? 2.2 : 0.8 * house) - overhead.intensity) * (1 - Math.exp(-dt * 4));
   let maxB = 0, lead = -1, leadF = -1;
   for (let s = 0; s < SLOTS; s++) {
     const sl = slots[s]; if (!sl.active) continue;
@@ -618,7 +660,8 @@ renderer.setAnimationLoop(() => {
 
   // camera view: glide alongside the model that is furthest from finishing
   let fogWant = 0.045, cutA = 0, fov = 40;
-  if (camMode === 'cam') {
+  if (opT >= 0) { fogWant = 0.012 + 0.033 * smooth(2.0, OP_LEN, opT); fov = camera.fov; }
+  else if (camMode === 'cam') {
     let cut = false;
     if (run) { shotT += dt; if (shotT >= SHOT_LEN) { shotT = 0; shot = (shot + 1) % SHOTS.length; cut = true; bCam.setAttribute('aria-label', camLabel()); } }
     if (shotT < dt * 1.5) cut = true;
@@ -649,9 +692,9 @@ renderer.setAnimationLoop(() => {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.lookAt(camTgt); camera.up.set(0, 1, 0); controls.target.copy(camTgt);
     if (cut) scene.fog.density = fogWant;
-  } else { if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); } controls.update(); }
+  } else if (opT < 0) { if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); } controls.update(); }
   scene.fog.density += (fogWant - scene.fog.density) * (1 - Math.exp(-dt * 3));
-  $('cut').style.opacity = camMode === 'cam' && !paused ? cutA : 0;
+  $('cut').style.opacity = camMode === 'cam' && !paused && opT < 0 ? cutA : 0;
   // hover: only the name of the one under the cursor
   if (mouse && ++hoverTick % 3 === 0) hovered = pickAt(mouse[0], mouse[1]); else if (!mouse) hovered = -1;
   if (hovered >= 0 && !slots[hovered].active) hovered = -1;
